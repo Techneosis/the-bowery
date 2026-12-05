@@ -82,23 +82,25 @@ _office() {
     cur=${COMP_WORDS[COMP_CWORD]}
     prev=${COMP_WORDS[COMP_CWORD-1]}
     if ((COMP_CWORD == 1)); then
-        COMPREPLY=($(compgen -W "ls describe open close clear stop done yielded pull log record check publish serve bus private version" -- "$cur"))
+        COMPREPLY=($(compgen -W "ls describe open close clear stop done yielded pull log record check publish serve bus doctor private version" -- "$cur"))
         return
     fi
     case $prev in
         --until|--kinds|--scope|--interval|--backstop|--for|--since|--valid) return ;;
-        --owner|--subject|--actor|--data|--cause|--cursor|--topic) return ;;
+        --owner|--subject|--actor|--data|--cause|--cursor|--topic|--window|--read|--publish) return ;;
+        --schemas) COMPREPLY=($(compgen -d -- "$cur")); return ;;
         --type) COMPREPLY=($(compgen -W "card request ticket hide note" -- "$cur")); return ;;
     esac
     sub=${COMP_WORDS[1]}
     if [[ $sub == bus ]]; then
         if ((COMP_CWORD == 2)); then
-            COMPREPLY=($(compgen -W "serve publish follow status" -- "$cur"))
+            COMPREPLY=($(compgen -W "serve publish follow status topics" -- "$cur"))
         elif [[ $cur == -* ]]; then
             case ${COMP_WORDS[2]} in
                 publish) COMPREPLY=($(compgen -W "--topic --owner --subject --actor --data --cause --json" -- "$cur")) ;;
                 follow) COMPREPLY=($(compgen -W "--cursor --topic --once" -- "$cur")) ;;
                 status) COMPREPLY=($(compgen -W "--json" -- "$cur")) ;;
+                topics) COMPREPLY=($(compgen -W "--window --schemas --catalogue --json" -- "$cur")) ;;
             esac
         fi
         return
@@ -123,10 +125,11 @@ _office() {
             log) COMPREPLY=($(compgen -W "--since --json" -- "$cur")) ;;
             publish) COMPREPLY=($(compgen -W "--valid --json" -- "$cur")) ;;
             serve) COMPREPLY=($(compgen -W "--listen" -- "$cur")) ;;
+            doctor) COMPREPLY=($(compgen -W "--read --publish --schemas --json" -- "$cur")) ;;
         esac
         return
     fi
-    if ((COMP_CWORD == 2)) && [[ $sub != ls && $sub != publish && $sub != serve && $sub != version ]]; then
+    if ((COMP_CWORD == 2)) && [[ $sub != ls && $sub != publish && $sub != serve && $sub != doctor && $sub != version ]]; then
         root=${OFFICE_ROOT:+$OFFICE_ROOT/etc}
         root=${root:-/usr/local/etc/offices}
         COMPREPLY=($(compgen -W "$(for d in "$root"/*/; do [[ -f $d/office.toml ]] && basename "$d"; done 2>/dev/null)" -- "$cur"))
