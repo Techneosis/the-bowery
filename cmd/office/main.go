@@ -74,6 +74,18 @@ const usage = `office: the office host. Opens and closes offices, judges placeme
                                            line each, as they arrive; exit 3 means the node let go of
                                            a reader that fell behind: resume from the cursor it names
   office bus status [--json]               the node's heads and floors, and your seat's topics
+  office bus topics [--window 1h] [--schemas DIR] [--json]
+                                           every topic your seat can see: its rate over the window,
+                                           the last day's count, and since when it's been silent;
+                                           with a catalogue, its topics never seen too
+  office bus topics --catalogue --schemas DIR [--json]
+                                           the catalogue: each topic's fields and an example, from
+                                           DIR's <topic>.schema.json (JSON Schema for its data;
+                                           OFFICE_BUS_SCHEMAS is the default DIR). Needs no node
+  office doctor [--read T,..] [--publish T,..] [--schemas DIR] [--json]
+                                           what this node's seat may read and publish, as whom, and
+                                           each gap with the line of the region file that closes it
+                                           (every catalogue topic is one to read); exit 2: gaps
   office private ls [--type T] [--json]    the private projection: every private.* record your
                                            seat reads, folded into cards, requests, tickets, hides
                                            and notes (--json: the snapshot, the shape a board draws)
@@ -88,7 +100,7 @@ user. OFFICE_ROOT=<dir> is dev mode: everything under <dir>, as you, and every
 command says what it isn't checking. OFFICE_NOW (dev mode only) fixes the clock;
 OFFICE_BUS_AS (dev mode only) names the bus seat, since the socket's peer is you.
 
-Exit: 0 done, 1 error.`
+Exit: 0 done, 1 error (doctor: 2, gaps found).`
 
 func die(format string, a ...any) {
 	fmt.Fprintf(os.Stderr, "office: "+format+"\n", a...)
@@ -150,6 +162,8 @@ func main() {
 		cmdServe(rest)
 	case "bus":
 		cmdBus(rest)
+	case "doctor":
+		cmdDoctor(rest)
 	case "private":
 		cmdPrivate(rest)
 	default:

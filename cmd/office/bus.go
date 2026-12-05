@@ -28,7 +28,7 @@ import (
 
 func cmdBus(args []string) {
 	if len(args) == 0 {
-		die("bus: serve, publish, follow or status (office --help)")
+		die("bus: serve, publish, follow, status or topics (office --help)")
 	}
 	switch args[0] {
 	case "serve":
@@ -39,8 +39,10 @@ func cmdBus(args []string) {
 		busFollow(args[1:])
 	case "status":
 		busStatus(args[1:])
+	case "topics":
+		busTopics(args[1:])
 	default:
-		die("bus: unknown command %s: serve, publish, follow or status", args[0])
+		die("bus: unknown command %s: serve, publish, follow, status or topics", args[0])
 	}
 }
 

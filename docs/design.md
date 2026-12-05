@@ -1003,6 +1003,26 @@ it between regions.
   peering's cursors and its last error. Only a peer's own events cross for
   now: an event of a third region is refused unless its key is pinned here
   too.
+- **What a seat can do, and what's out there.** `office doctor` answers
+  "why can't I see it?" before anyone opens a config file: the region,
+  machine and seat it speaks as, what that seat may read and publish, and
+  each gap with the exact line that closes it (the seat's `read = [...]`
+  or `publish = [...]` in the region file, the whole line with the new
+  topic added, or the `[bus.seats.<user>]` table to add). The region file
+  is what a fix edits, so its grants are the ones checked; a node still
+  running older ones is a gap too (restart it). What to check is named
+  with `--read` / `--publish`, or is every topic in a catalogue. Gaps exit
+  2; it changes nothing. `office bus topics` lists every topic the seat
+  can see (each it has a record of, each its read grants name exactly,
+  each in the catalogue) with its rate over `--window` (1h), the last
+  day's count and since when it has been silent; it reads the log through
+  an ordinary follow, so the read rules decide what it counts. The
+  catalogue is a directory of JSON Schemas, one `<topic>.schema.json` per
+  topic for its `data`, read by path (`--schemas`, or
+  `OFFICE_BUS_SCHEMAS`): a producer owns its schemas and publishes them
+  beside its code, and the bus carries none and vendors none. `--catalogue`
+  prints each topic's fields and an example (the schema's own `examples`,
+  or one made from its types, enums and minimums) without a node.
 
 ## The worktree-group hazard
 

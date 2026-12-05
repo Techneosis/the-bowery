@@ -1,6 +1,7 @@
 package bus
 
 import (
+	"strings"
 	"time"
 
 	"github.com/Techneosis/the-bowery/internal/offices"
@@ -32,6 +33,24 @@ type Patterns []string
 
 // Match says whether any of the patterns covers the topic.
 func (p Patterns) Match(kind string) bool { return offices.TopicMatchAny(p, kind) }
+
+// Cover says whether the patterns grant every topic another pattern names:
+// "job.*" covers job.done and job.done.*, and only "*" covers "*".
+func (p Patterns) Cover(want string) bool {
+	pre, wild := strings.CutSuffix(want, "*")
+	if !wild {
+		return p.Match(want)
+	}
+	for _, g := range p {
+		if g == "*" {
+			return true
+		}
+		if gpre, ok := strings.CutSuffix(g, "*"); ok && want != "*" && strings.HasPrefix(pre, gpre) {
+			return true
+		}
+	}
+	return false
+}
 
 // Topics is what one peer or seat may publish and read.
 type Topics struct {
