@@ -59,8 +59,28 @@ def alive(pid):
     try:
         with open(f"/proc/{pid}/stat") as f:
             return f.read().split(")")[-1].split()[0] != "Z"
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
+        # Gone before the open, or reaped between the open and the read.
         return False
+
+
+class Alive(unittest.TestCase):
+    def test_a_process_gone_between_open_and_read_is_dead(self):
+        # /proc/<pid>/stat opens, and the process is reaped before the read:
+        # the read fails with ESRCH (seen on a linux-arm64 runner).
+        class Gone:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                raise ProcessLookupError(3, "No such process")
+
+        from unittest import mock
+        with mock.patch("builtins.open", lambda *a, **kw: Gone()):
+            self.assertFalse(alive(12345))
 
 
 class Integrity(Offices):
