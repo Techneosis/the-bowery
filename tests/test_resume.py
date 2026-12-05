@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+import unittest
 
 from _fake import BOX, FAKES, Bed, sh
 
@@ -23,7 +24,33 @@ def marked_process():
                             env={**os.environ, "OTHER_TOOL_TAG": "x-1"})
 
 
+def gone_pid(start=4194301):
+    """A pid no process holds right now. Not a constant: a busy Linux box's
+    pids reach the top of pid_max (4194304) and wrap, and a suite spawning
+    hundreds of processes can hold a fixed high one at the moment a test
+    calls it gone."""
+    for pid in range(start, 1, -1):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return pid
+        except PermissionError:
+            pass
+    raise RuntimeError("no free pid")
+
+
 NOTICE = "You were resumed: check what you already did before redoing anything."
+
+
+class GonePid(unittest.TestCase):
+    def test_a_held_pid_is_never_called_gone(self):
+        p = marked_process()
+        self.addCleanup(lambda: (p.kill(), p.wait()))
+        pid = gone_pid(start=p.pid)
+        self.assertNotEqual(pid, p.pid)
+        self.assertLess(pid, p.pid)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
 
 
 class Resume(Bed):
@@ -473,10 +500,11 @@ class Resume(Bed):
         self.config.write_text('hands_off_env = ["OTHER_TOOL_TAG"]\n')
         a = self.dispatch("unread", "--cwd", self.repo)
         self.exit_to_shell("unread")
+        gone = gone_pid()
         with self.mutate() as s:  # a pid that isn't there (or isn't ours to read)
-            next(p for p in s["panes"] if p["pane_id"] == a["pane_id"])["pid"] = 4194301
+            next(p for p in s["panes"] if p["pane_id"] == a["pane_id"])["pid"] = gone
         snap = self.unchanged("unread")
-        self.refused("can't read the environment of pid 4194301", "resume", "unread")
+        self.refused(f"can't read the environment of pid {gone}", "resume", "unread")
         self.assertEqual(self.unchanged("unread"), snap)
         if os.getuid() != 0 and not os.access("/proc/1/environ", os.R_OK):
             # A live process of another user (pid 1, root's): /proc won't say.
@@ -491,7 +519,7 @@ class Resume(Bed):
         shim = bin_ / "ps"
         mac = {"PATH": f"{bin_}:{self.env['PATH']}"}
         with self.mutate() as s:
-            next(p for p in s["panes"] if p["pane_id"] == a["pane_id"])["pid"] = 4194301
+            next(p for p in s["panes"] if p["pane_id"] == a["pane_id"])["pid"] = gone
 
         def ps(command, environ):
             shim.write_text('#!/bin/sh\ncase "$*" in *E*) echo "%s%s";; *) echo "%s";; esac\n'
@@ -499,9 +527,9 @@ class Resume(Bed):
             shim.chmod(0o755)
 
         ps("/sbin/launchd", "")  # another user's: the command alone, exit 0
-        self.refused("can't read the environment of pid 4194301", "resume", "unread", env=mac)
+        self.refused(f"can't read the environment of pid {gone}", "resume", "unread", env=mac)
         ps("env HOME=/x OTHER_TOOL_TAG=1 tool", "")  # markers in the arguments are not an environment
-        self.refused("can't read the environment of pid 4194301", "resume", "unread", env=mac)
+        self.refused(f"can't read the environment of pid {gone}", "resume", "unread", env=mac)
         ps("tool --flag", " HOME=/home/x PATH=/usr/bin OTHER_TOOL_TAG=1")
         self.refused("carrying OTHER_TOOL_TAG", "resume", "unread", env=mac)
         self.assertEqual(self.unchanged("unread"), snap)
@@ -1329,9 +1357,10 @@ class RemoteResume(Resume.__base__):
         self.dispatch("bz", "--machine", BOX, "--as", "alice", "--cwd", "~/dev/app")
         rec = json.loads(self.records("bz")[0].read_text())
         self.exit_to_shell("bz", BOX)
+        gone = gone_pid(start=4194000)
         with self.mutate(BOX) as s:  # a pid that is gone by the time it's read
-            next(p for p in s["panes"] if p["pane_id"] == rec["pane_id"])["pid"] = 4194000
-        out = self.refused("can't read the environment of pid 4194000", "resume", "bz")
+            next(p for p in s["panes"] if p["pane_id"] == rec["pane_id"])["pid"] = gone
+        out = self.refused(f"can't read the environment of pid {gone}", "resume", "bz")
         self.assertIn("no such process", out, "why, not the same words twice")
         self.assertIsNone(self.agent("bz", BOX))
 
