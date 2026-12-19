@@ -276,8 +276,9 @@ func (n *Node) servePull(ctx context.Context, c PeerCall) PeerReply {
 		var rep PeerReply
 		for _, r := range recs {
 			cur.Advance(r.Ref())
-			// Its own events the peer has; private ones never leave.
-			if r.Event.Region == c.From || !n.cfg.Rules.Allowed(c.From, r.Event.Kind, Read) {
+			// Its own events the peer has; private ones never leave;
+			// addressed ones go only toward their recipient.
+			if !n.cfg.Rules.Delivers(n.cfg.Region, c.From, r.Event) {
 				continue
 			}
 			line, err := r.Line()
@@ -464,7 +465,7 @@ func (n *Node) PushOnce(ctx context.Context, p Peering) (Result, error) {
 	var batch []json.RawMessage
 	size := 0
 	for _, r := range recs {
-		if r.Event.Region == p.Peer || !n.cfg.Rules.Allowed(p.Peer, r.Event.Kind, Read) {
+		if !n.cfg.Rules.Delivers(n.cfg.Region, p.Peer, r.Event) {
 			cur.Advance(r.Ref())
 			continue
 		}
