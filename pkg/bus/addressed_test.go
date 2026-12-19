@@ -127,11 +127,14 @@ func TestAddressedLinesReachOnlyTheirRecipient(t *testing.T) {
 	s.say(t, "hub", "west:keeper", "hub to west")
 	s.say(t, "west", "east:harbormaster", "west to east")
 	s.say(t, "far", "far", "far to itself")
+	// A region nobody peers: east's only way out is the hub, and the hub,
+	// with three ways and none of them the recipient's, keeps it.
+	s.say(t, "east", "nowhere:seat", "east to nowhere")
 	s.spread(t)
 
 	want := map[string][]string{
-		"hub":  {"east to far", "east to hub", "hub to west", "west to east", "west to hub"},
-		"east": {"east to far", "east to hub", "west to east"},
+		"hub":  {"east to far", "east to hub", "east to nowhere", "hub to west", "west to east", "west to hub"},
+		"east": {"east to far", "east to hub", "east to nowhere", "west to east"},
 		"west": {"hub to west", "west to east", "west to hub"},
 		"far":  {"east to far", "far to itself"},
 	}

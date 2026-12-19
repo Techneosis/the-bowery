@@ -898,9 +898,10 @@ it between regions.
   `[bus.addressed]` (a pattern, and the subject field naming its
   recipient, `<region>` or `<region>:<seat>`) goes to its recipient alone:
   a peer is sent one only if the recipient's region is that peer, or the
-  peer is the way there (the recipient's region is neither this one nor
-  any of its peers, so a spoke hands it to its hub and the hub hands it on
-  to the recipient's region only). One with no recipient it can read
+  peer is the way there: the recipient's region is neither this one nor
+  any of its peers, and that peer is the only one that may read the topic.
+  So a spoke hands it to its hub, the hub hands it on to the recipient's
+  region only, and a hub that peers no such region keeps it. One with no recipient it can read
   stays in its region. The topic grants still have to allow it
   (`Rules.Delivers`). The check is one library call, `Rules.Allowed(peer,
   kind, dir)` (and `SeatAllowed` for seats), and the node makes it on both

@@ -159,11 +159,13 @@ func (r Rules) Recipient(e Event) (region string, addressed bool) {
 	return reg, true
 }
 
-// Delivers says whether this region (self) sends a record to a peer: the
+// Delivers says whether this region (self) sends an event to a peer: the
 // peer may read its topic and didn't make it, and, for an addressed topic,
-// the recipient lives at the peer, or the peer is the way there (the
-// recipient's region is neither this one nor one of its peers). An
-// addressed event with no recipient goes nowhere.
+// the recipient lives at the peer, or the peer is the way there: the
+// recipient's region is neither this one nor one of its peers, and the peer
+// is the only one that may read the topic (a spoke's hub). A region with
+// several ways and none of them the recipient's keeps the event, as it does
+// one with no recipient.
 func (r Rules) Delivers(self, peer string, e Event) bool {
 	if e.Region == peer || !r.Allowed(peer, e.Kind, Read) {
 		return false
@@ -178,8 +180,15 @@ func (r Rules) Delivers(self, peer string, e Event) bool {
 	if to == peer {
 		return true
 	}
-	_, direct := r.Peers[to]
-	return !direct
+	if _, direct := r.Peers[to]; direct {
+		return false
+	}
+	for other := range r.Peers {
+		if other != peer && r.Allowed(other, e.Kind, Read) {
+			return false
+		}
+	}
+	return true
 }
 
 // SeatAllowed says whether a local seat (its Unix user) may publish or read

@@ -58,7 +58,8 @@ private   = ["private.*"]     # never sent to a peer, whatever its may_read; no 
 # Topics delivered by recipient: the pattern, and the subject field naming
 # the recipient (`<region>` or `<region>:<seat>`). A peer gets one only if the
 # recipient lives there, or the peer is the way there (the recipient's region
-# isn't one of this region's peers); one with no recipient stays here. The
+# isn't one of this region's peers, and that peer is the only one that may read
+# the topic); anything else, a line with no recipient too, stays here. The
 # peer's may_read still has to grant the topic. Default none.
 [bus.addressed]
 "chat.message" = "to"
