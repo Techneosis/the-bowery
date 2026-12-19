@@ -13,6 +13,15 @@ import (
 
 func region(t *testing.T, bus string) *offices.Region {
 	t.Helper()
+	r, err := loadRegion(t, bus)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func loadRegion(t *testing.T, bus string) (*offices.Region, error) {
+	t.Helper()
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "etc"), 0o700); err != nil {
 		t.Fatal(err)
@@ -21,11 +30,7 @@ func region(t *testing.T, bus string) *offices.Region {
 	if err := os.WriteFile(filepath.Join(dir, "etc", "region.toml"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := offices.LoadRegion(offices.Layout{Dev: true, Etc: filepath.Join(dir, "etc"), Var: filepath.Join(dir, "var")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
+	return offices.LoadRegion(offices.Layout{Dev: true, Etc: filepath.Join(dir, "etc"), Var: filepath.Join(dir, "var")})
 }
 
 const busConfig = `

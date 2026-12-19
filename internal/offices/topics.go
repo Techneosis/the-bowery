@@ -22,6 +22,13 @@ type BusConfig struct {
 	// Private topics never leave this region, whatever a peer's may_read
 	// says, and no peer may publish into them.
 	Private []string `toml:"private"`
+	// Addressed topics go to their recipient alone: a topic pattern, and
+	// the subject field naming the recipient (`<region>` or
+	// `<region>:<seat>`). A peer is sent such an event only if the
+	// recipient lives there, or the peer is the way there (the recipient's
+	// region isn't one of this region's peers); one with no recipient
+	// stays here. The peer's may_read still has to grant the topic.
+	Addressed map[string]string `toml:"addressed"`
 	// Seats are the topics this region's local seats may publish and read,
 	// keyed by Unix user.
 	Seats map[string]BusSeat `toml:"seats"`
@@ -77,6 +84,7 @@ var (
 	// parts and ".*", or a topic.
 	topicRE             = regexp.MustCompile(`^` + topicHead + `(\.` + topicPart + `){1,3}$`)
 	prefixRE            = regexp.MustCompile(`^` + topicHead + `(\.` + topicPart + `){0,2}\.\*$`)
+	subjectField        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]{0,63}$`)
 	unixUser            = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 	DefaultBusRetention = 30 * 24 * time.Hour
 )
@@ -169,6 +177,14 @@ func checkBus(file string, r *Region) error {
 	for _, p := range b.Private {
 		if p == "*" {
 			return fmt.Errorf(`%s: bus.private: "*" would keep every topic in, and the bus would carry nothing`, file)
+		}
+	}
+	for pat, field := range b.Addressed {
+		if !ValidTopicPattern(pat) {
+			return fmt.Errorf("%s: bus.addressed: %q isn't a topic pattern", file, pat)
+		}
+		if !subjectField.MatchString(field) {
+			return fmt.Errorf("%s: bus.addressed.%q: %q isn't a subject field name (like \"to\")", file, pat, field)
 		}
 	}
 	if b.Web != nil {

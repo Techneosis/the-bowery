@@ -894,7 +894,15 @@ it between regions.
   says, and no peer may publish into them; the region's own seats use them
   like any other. `private.*` is private in every region, listed or not
   (`bus.AlwaysPrivate`), and a node that's sent one by a peer refuses it
-  and logs it, beside the refusal in its reply. The check is one library call, `Rules.Allowed(peer,
+  and logs it, beside the refusal in its reply. A topic in
+  `[bus.addressed]` (a pattern, and the subject field naming its
+  recipient, `<region>` or `<region>:<seat>`) goes to its recipient alone:
+  a peer is sent one only if the recipient's region is that peer, or the
+  peer is the way there (the recipient's region is neither this one nor
+  any of its peers, so a spoke hands it to its hub and the hub hands it on
+  to the recipient's region only). One with no recipient it can read
+  stays in its region. The topic grants still have to allow it
+  (`Rules.Delivers`). The check is one library call, `Rules.Allowed(peer,
   kind, dir)` (and `SeatAllowed` for seats), and the node makes it on both
   sides: before an event leaves for a peer, and again when one arrives, so
   a peer's own rules can't widen this region's. A bad pattern fails the

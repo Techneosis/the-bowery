@@ -1,6 +1,7 @@
 package bus
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -69,6 +70,9 @@ type Rules struct {
 	// PrivateTopics never leave this region, and no peer may publish into
 	// them; local seats use them like any other.
 	PrivateTopics Patterns
+	// Addressed maps a topic pattern to the subject field naming its
+	// event's recipient (`<region>` or `<region>:<seat>`): see Delivers.
+	Addressed map[string]string
 	// Retain is a retention per pattern; the most specific pattern that
 	// covers a topic wins, then Default, then DefaultRetention.
 	Retain  map[string]time.Duration
@@ -83,6 +87,10 @@ func RulesOf(r *offices.Region) Rules {
 		PrivateTopics: Patterns(r.Bus.Private),
 		Retain:        map[string]time.Duration{},
 		Default:       DefaultRetention,
+		Addressed:     map[string]string{},
+	}
+	for pat, field := range r.Bus.Addressed {
+		out.Addressed[pat] = field
 	}
 	if d, err := time.ParseDuration(r.Bus.Retention); err == nil && d > 0 {
 		out.Default = d
@@ -123,6 +131,55 @@ func (r Rules) Allowed(peer, kind string, dir Dir) bool {
 		return t.Publish.Match(kind)
 	}
 	return t.Read.Match(kind)
+}
+
+// Recipient is the region an addressed event goes to: the region part of
+// its subject's recipient field (`<region>` or `<region>:<seat>`). addressed
+// is false for a topic no [bus.addressed] pattern covers; region is "" for an
+// addressed event that names no recipient it can read.
+func (r Rules) Recipient(e Event) (region string, addressed bool) {
+	field, best := "", -1
+	for pat, f := range r.Addressed {
+		if s := offices.TopicSpecificity(pat); offices.TopicMatch(pat, e.Kind) && s > best {
+			best, field = s, f
+		}
+	}
+	if best < 0 {
+		return "", false
+	}
+	var subj map[string]json.RawMessage
+	var to string
+	if json.Unmarshal(e.Subject, &subj) != nil || json.Unmarshal(subj[field], &to) != nil {
+		return "", true
+	}
+	reg, _, _ := strings.Cut(to, ":")
+	if !ValidName(reg) {
+		return "", true
+	}
+	return reg, true
+}
+
+// Delivers says whether this region (self) sends a record to a peer: the
+// peer may read its topic and didn't make it, and, for an addressed topic,
+// the recipient lives at the peer, or the peer is the way there (the
+// recipient's region is neither this one nor one of its peers). An
+// addressed event with no recipient goes nowhere.
+func (r Rules) Delivers(self, peer string, e Event) bool {
+	if e.Region == peer || !r.Allowed(peer, e.Kind, Read) {
+		return false
+	}
+	to, addressed := r.Recipient(e)
+	if !addressed {
+		return true
+	}
+	if to == "" || to == self {
+		return false
+	}
+	if to == peer {
+		return true
+	}
+	_, direct := r.Peers[to]
+	return !direct
 }
 
 // SeatAllowed says whether a local seat (its Unix user) may publish or read
