@@ -8,6 +8,7 @@ finished first.
 """
 import os
 import pathlib
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -62,6 +63,7 @@ def bash_has_wait_p():
 class CiLocal(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="ci-local-test."))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.repo = self.tmp / "repo"
         bin_ = self.tmp / "bin"
         write_exe(bin_ / "ssh", FAKE_SSH)
